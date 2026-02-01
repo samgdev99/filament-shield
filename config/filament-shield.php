@@ -23,6 +23,7 @@ return [
             'pages' => true,
             'widgets' => true,
             'resources' => true,
+            'standalone_models' => true,
             'custom_permissions' => false,
         ],
     ],
@@ -214,6 +215,24 @@ return [
         'exclude' => [
             \Filament\Widgets\AccountWidget::class,
             \Filament\Widgets\FilamentInfoWidget::class,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Standalone Models
+    |--------------------------------------------------------------------------
+    |
+    | Here you can fine-tune permissions for specific Standalone Models.
+    | Use the 'manage' array to override the default policy methods for
+    | individual models, giving you granular control over permissions.
+    |
+    */
+
+    'standalone_models' => [
+        'subject' => 'class',
+        'manage' => [
+            //
         ],
     ],
 

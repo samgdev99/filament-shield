@@ -68,6 +68,23 @@ trait HasEntityTransformers
             ->toArray();
     }
 
+    public function transformModels(?array $models): ?array
+    {
+        return collect($models)
+            ->mapWithKeys(function (string $model): array {
+                $modelFqcn = Utils::resolveModelClass($model);
+                return [
+                    $modelFqcn => [
+                        'model' => class_basename($modelFqcn),
+                        'modelFqcn' => $modelFqcn,
+                        'permissions' => $this->getDefaultPermissionKeys($model, $this->getDefaultPolicyMethodsOrFor($model)),
+                    ],
+                ];
+            })
+            ->sortKeys()
+            ->toArray();
+    }
+
     /** @return array<string, string> */
     public function transformCustomPermissions(bool $localized = false): ?array
     {

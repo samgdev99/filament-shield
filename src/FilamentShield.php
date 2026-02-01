@@ -10,6 +10,7 @@ use Filament\Pages\BasePage as Page;
 use Filament\Resources\Resource;
 use Filament\Support\Concerns\EvaluatesClosures;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -19,9 +20,12 @@ class FilamentShield
     use Concerns\HasEntityTransformers;
     use Concerns\HasLabelResolver;
     use Concerns\HasResourceHelpers;
+    use Concerns\HasModelHelpers;
     use EvaluatesClosures;
 
     protected ?Closure $buildPermissionKeyUsing = null;
+
+    protected array $models = [];
 
     public function buildPermissionKeyUsing(Closure $callback): static
     {
@@ -43,6 +47,16 @@ class FilamentShield
     public function getWidgets(): ?array
     {
         return once(fn (): ?array => $this->transformWidgets());
+    }
+
+    public function registerModels(array $models): void
+    {
+        $this->models = $this->transformModels($models);
+    }
+
+    public function getModels(): array
+    {
+        return $this->models;
     }
 
     public function getCustomPermissions(bool $localized = false): ?array
@@ -108,7 +122,8 @@ class FilamentShield
             $entity instanceof Resource => Utils::getConfig()->resources->subject,
             $entity instanceof Page => Utils::getConfig()->pages->subject,
             $entity instanceof Widget => Utils::getConfig()->widgets->subject,
-            default => throw new InvalidArgumentException('Entity must be an instance of Resource, Page, or Widget.'),
+            $entity instanceof Model => Utils::getConfig()->standalone_models->subject,
+            default => throw new InvalidArgumentException('Entity must be an instance of Resource, Page, Widget or Standalone Model.'),
         };
 
         if ($subject === 'model' && method_exists($entity::class, 'getModel')) {

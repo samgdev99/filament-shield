@@ -36,6 +36,7 @@ class GenerateCommand extends Command
         {--resource= : One or many resources separated by comma (,) }
         {--page= : One or many pages separated by comma (,) }
         {--widget= : One or many widgets separated by comma (,) }
+        {--model= : One or many standalone models separated by comma (,) }
         {--exclude : Exclude the given entities during generation }
         {--ignore-existing-policies : Ignore generating policies that already exist }
         {--panel= : Panel ID to get the components(resources, pages, widgets)}
@@ -47,6 +48,8 @@ class GenerateCommand extends Command
     protected array $pages = [];
 
     protected array $widgets = [];
+
+    protected array $models = [];
 
     protected ?string $generatorOption = null;
 
@@ -99,7 +102,7 @@ class GenerateCommand extends Command
 
         $this->determinGeneratorOptionAndEntities();
 
-        if ($this->option('exclude') && blank($this->option('resource')) && blank($this->option('page')) && blank($this->option('widget'))) {
+        if ($this->option('exclude') && blank($this->option('resource')) && blank($this->option('page')) && blank($this->option('widget')) && blank($this->option('model'))) {
             $this->components->error('No entites provided for the generators ...');
             $this->components->alert('Generation skipped');
 
@@ -119,6 +122,13 @@ class GenerateCommand extends Command
         if (filled($this->option('widget')) || $this->option('all')) {
             $widgets = $this->generateForWidgets($this->generatableWidgets());
             $this->widgetInfo($widgets->toArray());
+        }
+
+        if (filled($this->option('model'))) {
+            // Agregar validación para revisar si ya hay un resource para ese modelo
+            // En ese caso terminar proceso y notificar que se debe utilizar el comando con la opcion --resource
+            $standaloneModels = $this->generateForStandaloneModels($this->generatableStandaloneModels());
+            $this->standaloneModelInfo($standaloneModels->toArray());
         }
 
         if (filled($this->option('all'))) {
@@ -154,6 +164,7 @@ class GenerateCommand extends Command
         $this->resources = filled($this->option('resource')) ? explode(',', $this->option('resource')) : [];
         $this->pages = filled($this->option('page')) ? explode(',', $this->option('page')) : [];
         $this->widgets = filled($this->option('widget')) ? explode(',', $this->option('widget')) : [];
+        $this->models = filled($this->option('model')) ? explode(',', $this->option('model')) : [];
 
         $this->excludeResources = $this->option('exclude') && filled($this->option('resource'));
         $this->excludePages = $this->option('exclude') && filled($this->option('page'));
@@ -215,6 +226,15 @@ class GenerateCommand extends Command
             ->toArray();
     }
 
+    protected function generatableStandaloneModels(): ?array
+    {
+        FilamentShield::registerModels($this->models);
+
+        return collect(FilamentShield::getModels())
+            ->filter()
+            ->toArray();
+    }
+
     protected function generateForResources(array $resources): Collection
     {
         return collect($resources)
@@ -263,6 +283,45 @@ class GenerateCommand extends Command
             ->each(function (array $widget): void {
                 if (in_array($this->generatorOption, ['permissions', 'policies_and_permissions'], true)) {
                     Utils::generateForPageOrWidget(array_key_first($widget['permissions']));
+                }
+            });
+    }
+
+    protected function generateForStandaloneModels(array $models): Collection
+    {
+        return collect($models)
+            ->values()
+            ->each(function (array $entity): void {
+
+                if ($this->generatorOption === 'policies_and_permissions') {
+
+                    $policyPath = $this->generatePolicyPath($entity);
+                    
+                    if (! $this->option('ignore-existing-policies') || ($this->option('ignore-existing-policies') && ! $this->fileExists($policyPath))) {
+                        $this->copyStubToApp(
+                            static::getPolicyStub($entity['modelFqcn']), 
+                            $policyPath, 
+                            $this->generatePolicyStubVariables($entity)
+                        );
+                    }
+
+                    Utils::generateForStandaloneModel($entity['modelFqcn']);
+                }
+
+                if ($this->generatorOption === 'policies') {
+                    $policyPath = $this->generatePolicyPath($entity);
+                    
+                    if (! $this->option('ignore-existing-policies') || ($this->option('ignore-existing-policies') && ! $this->fileExists($policyPath))) {
+                        $this->copyStubToApp(
+                            static::getPolicyStub($entity['modelFqcn']), 
+                            $policyPath, 
+                            $this->generatePolicyStubVariables($entity)
+                        );
+                    }
+                }
+
+                if ($this->generatorOption === 'permissions') {
+                    Utils::generateForStandaloneModel($entity['modelFqcn']);
                 }
             });
     }
@@ -353,6 +412,37 @@ class GenerateCommand extends Command
                     '#' => $key + 1,
                     'Widget' => $widget['widgetFqcn'],
                     'Permission' => array_key_first($widget['permissions']),
+                ])
+            );
+        }
+    }
+
+    protected function standaloneModelInfo(array $models): void
+    {
+        collect($models)->map(function (array $model): void {
+            $this->counts['entities']++;
+
+            if (in_array($this->generatorOption, ['policies', 'policies_and_permissions'], true)) {
+                $this->counts['policies']++;
+            }
+
+            if (in_array($this->generatorOption, ['permissions', 'policies_and_permissions'], true)) {
+                $generated = FilamentShield::getModelPermissions($model['modelFqcn']);
+                $this->counts['permissions'] += count($generated);
+            }
+        });
+
+        if ($this->option('verbose')) {
+            $this->table(
+                ['#', 'Standalone Model', 'Policy', 'Permissions'],
+                collect($models)->map(fn (array $model, int $key): array => [
+                    '#' => $key + 1,
+                    'Model' => $model['model'],
+                    'Policy' => $model['model'] . 'Policy.php' . ($this->generatorOption !== 'permissions' ? ' ✅' : ' ❌'),
+                    'Permissions' => implode(
+                        ',' . PHP_EOL,
+                        FilamentShield::getModelPermissions($model['modelFqcn'])
+                    ) . ($this->generatorOption !== 'policies' ? ' ✅' : ' ❌'),
                 ])
             );
         }

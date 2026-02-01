@@ -244,6 +244,15 @@ class Utils
         static::giveSuperAdminPermission(static::createPermission($name));
     }
 
+    public static function generateForStandaloneModel(string $modelFqcn): void
+    {
+        $permissions = collect(FilamentShield::getModelPermissions($modelFqcn))
+            ->map(static::createPermission(...))
+            ->toArray();
+
+        static::giveSuperAdminPermission($permissions);
+    }
+
     public static function generateForExtraPermissions(): void
     {
         $customPermissions = collect(FilamentShield::getCustomPermissions())->keys();
@@ -327,5 +336,19 @@ class Utils
         }
 
         return str_starts_with($path, DIRECTORY_SEPARATOR);
+    }
+
+    public static function resolveModelClass(string $modelClass): string
+    {
+        if (Str::contains($modelClass, '\\')) {
+            return $modelClass;
+        }
+
+        $defaultNamespace = 'App\\Models\\' . $modelClass;
+        if (class_exists($defaultNamespace)) {
+            return $defaultNamespace;
+        }
+
+        return $modelClass;
     }
 }
