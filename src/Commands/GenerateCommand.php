@@ -230,8 +230,23 @@ class GenerateCommand extends Command
     {
         FilamentShield::registerModels($this->models);
 
+        $resourceModelFqcns = collect(FilamentShield::getResources())
+            ->map(fn (array $resource): string => $resource['modelFqcn'])
+            ->toArray();
+
         return collect(FilamentShield::getModels())
             ->filter()
+            ->reject(function (array $model) use ($resourceModelFqcns): bool {
+                if (in_array($model['modelFqcn'], $resourceModelFqcns)) {
+                    $this->components->error(
+                        "Model [{$model['model']}] already has a Filament Resource registered. Use --resource option instead."
+                    );
+
+                    return true;
+                }
+
+                return false;
+            })
             ->toArray();
     }
 

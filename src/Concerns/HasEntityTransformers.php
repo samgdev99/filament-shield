@@ -77,11 +77,35 @@ trait HasEntityTransformers
                     $modelFqcn => [
                         'model' => class_basename($modelFqcn),
                         'modelFqcn' => $modelFqcn,
-                        'permissions' => $this->getDefaultPermissionKeys($model, $this->getDefaultPolicyMethodsOrFor($model)),
+                        'permissions' => $this->getDefaultPermissionKeys($modelFqcn, $this->getDefaultStandaloneModelPolicyMethods($modelFqcn)),
                     ],
                 ];
             })
             ->sortKeys()
+            ->toArray();
+    }
+
+    protected function getModelsToManage(): array
+    {
+        return collect(Utils::getConfig()->standalone_models->manage ?? [])
+            ->mapWithKeys(fn (array $methods, string $key): array => [basename($key) => $methods])
+            ->toArray();
+    }
+
+    protected function getDefaultStandaloneModelPolicyMethods(string $modelFqcn): array
+    {
+        $policyConfig = Utils::getConfig()->policies;
+        $defaultPolicyMethods = $policyConfig->methods;
+
+        $modelPolicyMethods = data_get($this->getModelsToManage(), class_basename($modelFqcn));
+
+        $defaultPolicyMethods = $policyConfig->merge
+            ? array_merge($defaultPolicyMethods, $modelPolicyMethods ?? [])
+            : $modelPolicyMethods ?? $defaultPolicyMethods;
+
+        return collect($defaultPolicyMethods)
+            ->map(fn ($method): string => $this->format('camel', $method))
+            ->unique()
             ->toArray();
     }
 

@@ -30,6 +30,7 @@ trait HasShieldFormComponents
                 static::getTabFormComponentForResources(),
                 static::getTabFormComponentForPage(),
                 static::getTabFormComponentForWidget(),
+                static::getTabFormComponentForStandaloneModels(),
                 static::getTabFormComponentForCustomPermissions(),
             ])
             ->columnSpan('full');
@@ -163,6 +164,62 @@ trait HasShieldFormComponents
                     name: 'widgets_tab',
                     options: $options,
                 ),
+            ]);
+    }
+
+    public static function getStandaloneModelEntitiesSchema(): ?array
+    {
+        return collect(FilamentShield::getModels())
+            ->map(function (array $entity): Section {
+                return Section::make($entity['model'])
+                    ->compact()
+                    ->schema([
+                        static::getCheckBoxListComponentForStandaloneModel($entity),
+                    ])
+                    ->columnSpan(static::shield()->getSectionColumnSpan())
+                    ->collapsible();
+            })
+            ->toArray();
+    }
+
+    public static function getStandaloneModelTabBadgeCount(): int
+    {
+        return once(
+            fn (): int => collect(FilamentShield::getModels())
+                ->sum(fn (array $model): int => count($model['permissions']))
+        );
+    }
+
+    public static function getStandaloneModelPermissionOptions(array $entity): array
+    {
+        return once(fn (): array => FilamentShield::getModelPermissionsWithLabels($entity['modelFqcn']));
+    }
+
+    public static function getCheckBoxListComponentForStandaloneModel(array $entity): Component
+    {
+        $permissionsArray = static::getStandaloneModelPermissionOptions($entity);
+
+        return static::getCheckboxListFormComponent(
+            name: $entity['modelFqcn'],
+            options: $permissionsArray,
+            searchable: false,
+            columns: static::shield()->getResourceCheckboxListColumns(),
+            columnSpan: static::shield()->getResourceCheckboxListColumnSpan()
+        );
+    }
+
+    public static function getTabFormComponentForStandaloneModels(): Component
+    {
+        $count = static::getStandaloneModelTabBadgeCount();
+
+        return Tab::make('standalone_models')
+            ->label(__('filament-shield::filament-shield.standalone_models'))
+            ->visible(fn (): bool => Utils::isStandaloneModelTabEnabled() && $count > 0)
+            ->badge($count)
+            ->schema([
+                Grid::make()
+                    ->schema(static::getStandaloneModelEntitiesSchema())
+                    ->columns(static::shield()->getGridColumns()),
             ]);
     }
 

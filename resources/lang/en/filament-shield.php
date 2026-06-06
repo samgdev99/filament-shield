@@ -52,6 +52,7 @@ return [
     'resources' => 'Resources',
     'widgets' => 'Widgets',
     'pages' => 'Pages',
+    'standalone_models' => 'Standalone Models',
     'custom' => 'Custom Permissions',
 
     /*

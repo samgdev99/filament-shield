@@ -98,6 +98,7 @@ class FilamentShield
             ->merge(collect($this->getPages())->map->permission->keys())
             ->merge(collect($this->getWidgets())->map->permission->keys())
             ->merge(collect($this->getCustomPermissions())->keys())
+            ->merge(collect($this->getAllModelPermissionsWithLabels())->keys())
             ->values()
             ->flatten()
             ->unique()

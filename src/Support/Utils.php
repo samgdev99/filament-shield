@@ -105,6 +105,11 @@ class Utils
         return (bool) static::getConfig()->shield_resource->tabs->widgets;
     }
 
+    public static function isStandaloneModelTabEnabled(): bool
+    {
+        return (bool) static::getConfig()->shield_resource->tabs->standalone_models;
+    }
+
     public static function isCustomPermissionTabEnabled(): bool
     {
         return (bool) static::getConfig()->shield_resource->tabs->custom_permissions;
